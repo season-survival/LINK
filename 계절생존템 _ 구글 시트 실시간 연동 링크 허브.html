@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>계절생존템 | @season.survival</title>
+
+  <!-- Pretendard 웹폰트 -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Pretendard', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'Roboto', 'sans-serif'],
+          },
+          colors: {
+            ink: '#18181B',
+            warmBg: '#F7F7F5',
+            warmSurface: '#F1F1EE',
+            coupang: '#E63946',
+            toss: '#0064FF',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      background-color: #EFEFED;
+      color: #18181B;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+      animation: fadeUp 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex justify-center sm:py-6 sm:px-4">
+
+  <!-- 메인 모바일 컨테이너 (스레드 인앱 브라우저 최적화 max-w-480px) -->
+  <div class="w-full max-w-[480px] bg-warmBg sm:rounded-[28px] sm:shadow-[0_12px_36px_rgba(24,24,27,0.07)] sm:border sm:border-stone-200/80 min-h-screen sm:min-h-[820px] flex flex-col relative overflow-x-hidden">
+
+    <!-- ================= 관리자 구글 시트 연동 패널 (기본 숨김) ================= -->
+    <section id="admin-panel" class="hidden bg-zinc-900 text-white px-5 py-4 border-b border-zinc-800 shadow-lg">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span class="text-xs font-bold tracking-tight">구글 시트 실시간 연동 설정</span>
+        </div>
+        <button type="button" onclick="toggleAdminPanel(false)" class="text-xs text-zinc-400 hover:text-white bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg transition">
+          닫기
+        </button>
+      </div>
+
+      <!-- 현재 연동 상태 박스 -->
+      <div id="admin-status-box" class="bg-zinc-800/90 border border-zinc-700/80 rounded-xl p-3 text-xs leading-relaxed mb-3">
+        <p id="admin-status-title" class="font-bold text-emerald-400">연동 확인 중...</p>
+        <p id="admin-status-desc" class="text-zinc-300 mt-1">구글 시트 데이터를 불러오고 있습니다.</p>
+      </div>
+
+      <!-- 시트 URL 입력 및 테스트 -->
+      <div class="space-y-2">
+        <label for="sheet-url-input" class="block text-[11px] font-semibold text-zinc-400">
+          구글 시트 주소 (탭 이름: <span class="text-zinc-200">상품목록</span>)
+        </label>
+        <input
+          id="sheet-url-input"
+          type="url"
+          placeholder="https://docs.google.com/spreadsheets/d/..."
+          class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-emerald-400"
+        />
+
+        <div class="flex items-center gap-2 pt-1">
+          <button
+            type="button"
+            onclick="testAndRefreshSheet()"
+            class="flex-1 bg-white text-zinc-900 hover:bg-zinc-100 text-xs font-bold py-2.5 px-3 rounded-xl transition"
+          >
+            연동 테스트 및 새로고침
+          </button>
+          <button
+            type="button"
+            onclick="exportStandaloneHTML()"
+            class="bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold py-2.5 px-3.5 rounded-xl transition shrink-0"
+          >
+            HTML 저장 (index.html)
+          </button>
+        </div>
+      </div>
+
+      <p class="mt-2.5 text-[11px] text-zinc-400 leading-snug">
+        💡 시트 우측 상단 <strong class="text-zinc-200">[공유] → [링크가 있는 모든 사용자(뷰어)]</strong>로 설정되어 있어야 방문자 화면에도 실시간 반영됩니다.
+      </p>
+    </section>
+
+    <!-- ================= 1. 프로필 헤더 영역 ================= -->
+    <header class="bg-white px-5 pt-6 pb-5 border-b border-stone-200/75">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3.5 min-w-0">
+          <!-- 미니멀 브랜드 아바타 -->
+          <div class="w-14 h-14 rounded-2xl bg-zinc-900 text-white flex flex-col items-center justify-center shrink-0 shadow-sm border border-zinc-800">
+            <span class="text-[17px] font-extrabold tracking-tighter leading-none">SS</span>
+            <span class="text-[9px] text-amber-300 mt-1 leading-none">✦</span>
+          </div>
+
+          <div class="min-w-0">
+            <div class="flex items-center flex-wrap gap-1.5">
+              <h1 class="text-[18px] font-extrabold tracking-tight text-ink">계절생존템</h1>
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-stone-100 text-stone-700 border border-stone-200/80 text-[11px] font-semibold">
+                실사용 검증템
+              </span>
+            </div>
+            <a
+              href="https://www.threads.net/@season.survival"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1 text-xs font-medium text-stone-500 hover:text-ink mt-0.5 transition"
+            >
+              <span>@season.survival</span>
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7v9" />
+              </svg>
+            </a>
+          </div>
+        </div>
+
+        <!-- 실시간 동기화 상태 배지 -->
+        <div id="live-badge" class="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-stone-100 border border-stone-200/80 text-[10.5px] font-semibold text-stone-600">
+          <span id="live-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="live-text">불러오는 중</span>
+        </div>
+      </div>
+
+      <p class="mt-3.5 text-[13.5px] text-stone-600 leading-relaxed">
+        광고성 극찬 말고 단점부터 깝니다 · 직접 따져본 계절·자취·살림템 모음
+      </p>
+    </header>
+
+    <!-- ================= 2. 검색바 & 동적 카테고리 필터 ================= -->
+    <div class="sticky top-0 z-20 bg-warmBg/95 backdrop-blur-md px-5 pt-3.5 pb-3 border-b border-stone-200/75">
+      <div class="relative">
+        <svg class="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 1010.5 18a7.5 7.5 0 006.15-3.35z" />
+        </svg>
+        <input
+          id="search-input"
+          type="text"
+          placeholder="번호(#01) 또는 상품명·키워드 검색"
+          oninput="handleSearch(this.value)"
+          class="w-full bg-white border border-stone-200 rounded-2xl pl-10 pr-9 py-2.5 text-sm text-ink placeholder:text-stone-400 focus:outline-none focus:border-zinc-800 focus:ring-1 focus:ring-zinc-800 transition shadow-sm"
+        />
+        <button
+          id="clear-search-btn"
+          type="button"
+          onclick="clearSearch()"
+          aria-label="검색어 지우기"
+          class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 p-1.5 rounded-full"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- 카테고리 필터 알약 버튼 -->
+      <div id="category-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar mt-3 pb-0.5">
+        <!-- JS 동적 렌더링 -->
+      </div>
+    </div>
+
+    <!-- ================= 3. 상품 큐레이션 리스트 ================= -->
+    <main class="flex-1 px-5 py-4">
+      <div class="flex items-center justify-between mb-3">
+        <span id="item-count" class="text-xs font-semibold text-stone-500">총 0개 아이템</span>
+        <span class="text-[11px] text-stone-400">번호순 · 새 탭 이동</span>
+      </div>
+
+      <!-- 로딩 스켈레톤 -->
+      <div id="loading-skeleton" class="space-y-3.5">
+        <div class="bg-white border border-stone-200/80 rounded-2xl p-4 animate-pulse space-y-3">
+          <div class="flex gap-2">
+            <div class="h-5 w-10 bg-stone-200 rounded-lg"></div>
+            <div class="h-5 w-16 bg-stone-100 rounded-lg"></div>
+          </div>
+          <div class="h-5 w-3/4 bg-stone-200 rounded-lg"></div>
+          <div class="h-4 w-full bg-stone-100 rounded-lg"></div>
+          <div class="h-14 w-full bg-warmSurface rounded-xl"></div>
+          <div class="h-11 w-full bg-stone-200 rounded-xl"></div>
+        </div>
+      </div>
+
+      <!-- 실제 상품 카드 컨테이너 -->
+      <div id="product-list" class="hidden space-y-4">
+        <!-- JS 동적 렌더링 -->
+      </div>
+
+      <!-- 검색 결과 없음 안내 -->
+      <div id="empty-state" class="hidden py-14 text-center bg-white rounded-2xl border border-stone-200/80">
+        <div class="text-2xl mb-2">🔍</div>
+        <p class="text-sm font-bold text-ink">찾으시는 아이템이 없어요</p>
+        <p class="text-xs text-stone-400 mt-1">번호(예: 01)나 다른 키워드로 검색해 보세요.</p>
+        <button
+          type="button"
+          onclick="resetFilters()"
+          class="mt-4 text-xs font-semibold bg-stone-100 hover:bg-stone-200 text-stone-700 px-3.5 py-2 rounded-xl transition"
+        >
+          전체 목록 보기
+        </button>
+      </div>
+    </main>
+
+    <!-- ================= 4. 푸터 (법적 필수 대가성 문구 & 관리자 토글) ================= -->
+    <footer class="mt-auto px-5 pt-2 pb-7">
+      <div class="bg-warmSurface border border-stone-200/80 rounded-2xl px-4 py-3.5 text-center">
+        <p class="text-[11px] text-stone-500 leading-relaxed">
+          이 페이지의 일부 링크는 쿠팡 파트너스 및 제휴 마케팅 활동의 일환으로, 구매 시 일정액의 수수료를 제공받을 수 있습니다.
+        </p>
+      </div>
+
+      <div class="mt-3.5 flex items-center justify-center gap-3 text-[11px] text-stone-400">
+        <a
+          href="https://www.threads.net/@season.survival"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="hover:text-stone-600 transition"
+        >
+          Threads @season.survival
+        </a>
+        <span>·</span>
+        <button
+          type="button"
+          onclick="toggleAdminPanel()"
+          title="구글 시트 연동 설정"
+          aria-label="구글 시트 연동 설정"
+          class="inline-flex items-center gap-1 hover:text-stone-600 transition p-1"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span>시트 연동</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toast" class="pointer-events-none fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-zinc-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg opacity-0 transition-opacity duration-200 whitespace-nowrap">
+    알림
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 기본 설정 및 폴백 데이터 (HTML 저장 시 DEFAULT_SHEET_URL 자동 갱신)
+    // =========================================================================
+    /*__SHEET_CONFIG_START__*/
+    const DEFAULT_SHEET_URL = "https://docs.google.com/spreadsheets/d/1L-CmWk4LvOZqG-kl8WvuQ615b4TXMPca6z7PYMIYTbA/edit";
+    const SHEET_TAB_NAME = "상품목록";
+    /*__SHEET_CONFIG_END__*/
+
+    const FALLBACK_PRODUCTS = [
+      {
+        number: "01",
+        category: "겨울·가습",
+        title: "쿠쿠 스테인리스 아이편한 초음파 가습기 S",
+        summary: "가열식 전기세는 부담스럽고 플라스틱 물때는 찝찝할 때 제일 무난한 타협점",
+        pros: "통스테인리스 수조 분리 세척·열탕 소독 가능, 저전력·저소음",
+        cons: "최대 분무로 오래 틀면 주변 바닥이 살짝 축축해질 수 있음",
+        coupangUrl: "https://link.coupang.com/a/jvcAlxvKJp",
+        tossUrl: ""
+      },
+      {
+        number: "02",
+        category: "욕실·보습",
+        title: "도브 Miffy 뷰티너리싱 바디워시 (1kg)",
+        summary: "여름엔 미끌거려서 호불호 갈리는데 겨울엔 오히려 보습막 쳐줘서 딱 좋음",
+        pros: "샤워 후 살 덜 땡김, 1kg 짐승 용량, 귀여운 미피 에디션",
+        cons: "뽀득뽀득한 마무리감 선호하면 미끌거린다고 느낄 수 있음",
+        coupangUrl: "https://link.coupang.com/a/jofSLlGCaa",
+        tossUrl: ""
+      }
+    ];
+
+    let appState = {
+      sheetUrl: DEFAULT_SHEET_URL,
+      products: [],
+      selectedCategory: "전체",
+      searchQuery: "",
+      isLiveSynced: false,
+      errorReason: "",
+      adminOpen: false
+    };
+
+    // =========================================================================
+    // 2. 구글 시트 스마트 URL 리졸버 (표준 편집 링크 & 웹 게시 CSV 모두 지원)
+    // =========================================================================
+    function resolveGoogleSheetCsvUrl(rawUrl) {
+      const url = (rawUrl || "").trim();
+      if (!url) return "";
+
+      // 이미 웹에 게시된 CSV 링크인 경우 (pub?output=csv)
+      if (url.includes("output=csv") || url.includes("tqx=out:csv")) {
+        const sep = url.includes("?") ? "&" : "?";
+        return `${url}${sep}_t=${Date.now()}`;
+      }
+
+      // 표준 구글 스프레드시트 URL에서 문서 ID 추출
+      const match = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      if (match && match[1]) {
+        const sheetId = match[1];
+        const encodedTab = encodeURIComponent(SHEET_TAB_NAME);
+        return `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv&sheet=${encodedTab}&_t=${Date.now()}`;
+      }
+
+      return url;
+    }
+
+    // =========================================================================
+    // 3. RFC-4180 호환 바닐라 JS CSV 파서 (따옴표 내 쉼표·줄바꿈 완벽 처리)
+    // =========================================================================
+    function parseCSV(csvText) {
+      const rows = [];
+      let currentRow = [];
+      let currentField = "";
+      let inQuotes = false;
+
+      // BOM 제거 및 줄바꿈 정규화
+      const text = csvText.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+
+      for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        const nextChar = text[i + 1];
+
+        if (inQuotes) {
+          if (char === '"' && nextChar === '"') {
+            currentField += '"';
+            i++; // 이스케이프된 따옴표 건너뛰기
+          } else if (char === '"') {
+            inQuotes = false;
+          } else {
+            currentField += char;
+          }
+        } else {
+          if (char === '"') {
+            inQuotes = true;
+          } else if (char === ",") {
+            currentRow.push(currentField.trim());
+            currentField = "";
+          } else if (char === "\n") {
+            currentRow.push(currentField.trim());
+            if (currentRow.some(cell => cell !== "")) {
+              rows.push(currentRow);
+            }
+            currentRow = [];
+            currentField = "";
+          } else {
+            currentField += char;
+          }
+        }
+      }
+
+      // 마지막 행 처리
+      if (currentField.length > 0 || currentRow.length > 0) {
+        currentRow.push(currentField.trim());
+        if (currentRow.some(cell => cell !== "")) {
+          rows.push(currentRow);
+        }
+      }
+
+      return rows;
+    }
+
+    // CSV 행 배열을 상품 객체 배열로 매핑
+    function mapRowsToProducts(rows) {
+      if (!rows || rows.length < 2) return [];
+
+      const headers = rows[0].map(h => h.replace(/\s+/g, ""));
+      const getIdx = (names) => headers.findIndex(h => names.includes(h));
+
+      const idxNum = getIdx(["번호", "순번", "No"]);
+      const idxCat = getIdx(["카테고리", "분류"]);
+      const idxTitle = getIdx(["상품명", "제품명", "이름"]);
+      const idxSummary = getIdx(["한줄평", "설명", "코멘트"]);
+      const idxPros = getIdx(["장점", "좋은점"]);
+      const idxCons = getIdx(["아쉬운점", "단점"]);
+      const idxCoupang = getIdx(["쿠팡링크", "쿠팡", "링크"]);
+      const idxToss = getIdx(["토스링크", "토스", "토스쇼핑"]);
+      const idxVisible = getIdx(["노출여부", "노출", "공개"]);
+
+      if (idxTitle === -1) {
+        throw new Error("시트 첫 행에서 '상품명' 열을 찾을 수 없습니다.");
+      }
+
+      const hiddenValues = new Set(["N", "FALSE", "숨김", "X", "NO", "0"]);
+      const parsedItems = [];
+
+      for (let r = 1; r < rows.length; r++) {
+        const row = rows[r];
+        const title = (row[idxTitle] || "").trim();
+        if (!title) continue;
+
+        const visibleRaw = idxVisible !== -1 ? (row[idxVisible] || "").trim().toUpperCase() : "Y";
+        if (hiddenValues.has(visibleRaw)) continue;
+
+        const rawNum = idxNum !== -1 ? (row[idxNum] || "").trim().replace(/^#/, "") : "";
+        const formattedNum = rawNum || String(parsedItems.length + 1).padStart(2, "0");
+
+        parsedItems.push({
+          number: formattedNum,
+          category: (idxCat !== -1 && row[idxCat]) ? row[idxCat].trim() : "추천템",
+          title,
+          summary: (idxSummary !== -1 && row[idxSummary]) ? row[idxSummary].trim() : "",
+          pros: (idxPros !== -1 && row[idxPros]) ? row[idxPros].trim() : "",
+          cons: (idxCons !== -1 && row[idxCons]) ? row[idxCons].trim() : "",
+          coupangUrl: (idxCoupang !== -1 && row[idxCoupang]) ? row[idxCoupang].trim() : "",
+          tossUrl: (idxToss !== -1 && row[idxToss]) ? row[idxToss].trim() : ""
+        });
+      }
+
+      return parsedItems;
+    }
+
+    // =========================================================================
+    // 4. 실시간 데이터 패치 & 자동 폴백 처리
+    // =========================================================================
+    async function loadProductsFromSheet(targetUrl) {
+      const csvEndpoint = resolveGoogleSheetCsvUrl(targetUrl);
+      updateLiveBadge("loading");
+
+      try {
+        if (!csvEndpoint) {
+          throw new Error("구글 시트 주소가 비어 있습니다.");
+        }
+
+        const response = await fetch(csvEndpoint, {
+          method: "GET",
+          cache: "no-store"
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status} 응답 오류`);
+        }
+
+        const text = await response.text();
+
+        // 비공개 시트일 경우 구글 로그인 HTML 페이지가 반환됨
+        if (text.trim().startsWith("<!DOCTYPE html") || text.includes("<html")) {
+          throw new Error("구글 시트가 '비공개' 상태입니다. [공유 → 링크가 있는 모든 사용자]로 변경해 주세요.");
+        }
+
+        const rows = parseCSV(text);
+        const items = mapRowsToProducts(rows);
+
+        if (items.length === 0) {
+          throw new Error("시트의 '상품목록' 탭에 노출 가능한 상품 행이 없습니다.");
+        }
+
+        appState.products = items;
+        appState.isLiveSynced = true;
+        appState.errorReason = "";
+        updateLiveBadge("live");
+      } catch (err) {
+        console.warn("[계절생존템] 구글 시트 로드 실패, 내장 기본 데이터로 표시합니다:", err.message);
+        appState.products = JSON.parse(JSON.stringify(FALLBACK_PRODUCTS));
+        appState.isLiveSynced = false;
+        appState.errorReason = err.message || "시트 연결 실패";
+        updateLiveBadge("fallback");
+      } finally {
+        // 선택된 카테고리가 새 데이터에 없으면 전체로 복귀
+        const availableCats = new Set(["전체", ...appState.products.map(p => p.category)]);
+        if (!availableCats.has(appState.selectedCategory)) {
+          appState.selectedCategory = "전체";
+        }
+
+        document.getElementById("loading-skeleton").classList.add("hidden");
+        document.getElementById("product-list").classList.remove("hidden");
+
+        renderCategories();
+        renderProducts();
+        renderAdminStatus();
+      }
+    }
+
+    // =========================================================================
+    // 5. UI 렌더링 함수
+    // =========================================================================
+    function updateLiveBadge(mode) {
+      const dot = document.getElementById("live-dot");
+      const text = document.getElementById("live-text");
+
+      if (mode === "live") {
+        dot.className = "w-1.5 h-1.5 rounded-full bg-emerald-500";
+        text.textContent = "실시간 업데이트 중";
+      } else if (mode === "fallback") {
+        dot.className = "w-1.5 h-1.5 rounded-full bg-stone-400";
+        text.textContent = "기본 목록 표시";
+      } else {
+        dot.className = "w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse";
+        text.textContent = "불러오는 중";
+      }
+    }
+
+    function renderCategories() {
+      const container = document.getElementById("category-pills");
+      const uniqueCats = ["전체", ...new Set(appState.products.map(p => p.category).filter(Boolean))];
+
+      container.innerHTML = uniqueCats.map(cat => {
+        const active = appState.selectedCategory === cat;
+        const cls = active
+          ? "bg-zinc-900 text-white border-zinc-900 shadow-sm"
+          : "bg-white text-stone-600 border-stone-200 hover:bg-stone-100";
+        return `
+          <button
+            type="button"
+            onclick="selectCategory('${escapeAttr(cat)}')"
+            class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition ${cls}"
+          >
+            ${escapeHtml(cat)}
+          </button>
+        `;
+      }).join("");
+    }
+
+    function getFilteredProducts() {
+      const q = appState.searchQuery.trim().toLowerCase().replace(/^#/, "");
+      return appState.products.filter(item => {
+        if (appState.selectedCategory !== "전체" && item.category !== appState.selectedCategory) {
+          return false;
+        }
+        if (!q) return true;
+        return (
+          item.number.toLowerCase().includes(q) ||
+          item.title.toLowerCase().includes(q) ||
+          item.summary.toLowerCase().includes(q) ||
+          item.category.toLowerCase().includes(q) ||
+          item.pros.toLowerCase().includes(q)
+        );
+      });
+    }
+
+    function renderProducts() {
+      const listEl = document.getElementById("product-list");
+      const emptyEl = document.getElementById("empty-state");
+      const countEl = document.getElementById("item-count");
+
+      const filtered = getFilteredProducts();
+      countEl.textContent = `총 ${filtered.length}개 아이템`;
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = "";
+        emptyEl.classList.remove("hidden");
+        return;
+      }
+
+      emptyEl.classList.add("hidden");
+
+      listEl.innerHTML = filtered.map(item => {
+        const primaryCopyUrl = item.coupangUrl || item.tossUrl || "";
+        const hasCoupang = Boolean(item.coupangUrl);
+        const hasToss = Boolean(item.tossUrl);
+
+        return `
+          <article class="bg-white border border-stone-200/90 rounded-2xl p-4 shadow-[0_2px_10px_rgba(24,24,27,0.03)] hover:border-stone-300 transition animate-fade-up">
+            <!-- 상단: #번호 알약 + 카테고리 태그 + 링크 복사 버튼 -->
+            <div class="flex items-center justify-between gap-2 mb-2.5">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-zinc-900 text-white text-xs font-extrabold tracking-tight">
+                  #${escapeHtml(item.number)}
+                </span>
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-600 text-[11px] font-semibold">
+                  ${escapeHtml(item.category)}
+                </span>
+              </div>
+
+              ${primaryCopyUrl ? `
+                <button
+                  type="button"
+                  onclick="copyLink('${escapeAttr(primaryCopyUrl)}', '#${escapeAttr(item.number)}')"
+                  title="링크 복사"
+                  aria-label="링크 복사"
+                  class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium text-stone-500 hover:text-ink hover:bg-stone-100 transition shrink-0"
+                >
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                  </svg>
+                  <span>링크 복사</span>
+                </button>
+              ` : ""}
+            </div>
+
+            <!-- 상품명 -->
+            <h2 class="text-[16px] font-bold text-ink leading-snug tracking-tight">
+              ${escapeHtml(item.title)}
+            </h2>
+
+            <!-- 솔직 한줄평 -->
+            ${item.summary ? `
+              <p class="mt-1.5 text-[13.5px] text-stone-600 leading-relaxed">
+                ${escapeHtml(item.summary)}
+              </p>
+            ` : ""}
+
+            <!-- 컴팩트 장단점 박스 (비어있으면 자동 숨김) -->
+            ${(item.pros || item.cons) ? `
+              <div class="mt-3 bg-warmSurface border border-stone-200/70 rounded-xl p-3 space-y-1.5 text-[12px] leading-snug">
+                ${item.pros ? `
+                  <div class="flex items-start gap-2">
+                    <span class="shrink-0 font-semibold text-stone-800">👍 장점</span>
+                    <span class="text-stone-700">${escapeHtml(item.pros)}</span>
+                  </div>
+                ` : ""}
+                ${item.cons ? `
+                  <div class="flex items-start gap-2">
+                    <span class="shrink-0 font-semibold text-stone-600">👎 아쉬운점</span>
+                    <span class="text-stone-500">${escapeHtml(item.cons)}</span>
+                  </div>
+                ` : ""}
+              </div>
+            ` : ""}
+
+            <!-- 하단 CTA 버튼 영역 -->
+            ${(hasCoupang || hasToss) ? `
+              <div class="mt-3.5 flex items-center gap-2">
+                ${hasCoupang ? `
+                  <a
+                    href="${escapeHtml(item.coupangUrl)}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="flex-1 py-3 px-4 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-[13px] font-bold flex items-center justify-center gap-1.5 transition shadow-sm"
+                  >
+                    <span>쿠팡에서 보기</span>
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7v9" />
+                    </svg>
+                  </a>
+                ` : ""}
+                ${hasToss ? `
+                  <a
+                    href="${escapeHtml(item.tossUrl)}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="${hasCoupang ? "shrink-0 px-3.5 bg-blue-50 hover:bg-blue-100 text-toss border border-blue-200/80" : "flex-1 px-4 bg-toss hover:bg-blue-700 text-white"} py-3 rounded-xl text-[13px] font-bold flex items-center justify-center gap-1 transition"
+                  >
+                    <span>토스쇼핑 보기</span>
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7v9" />
+                    </svg>
+                  </a>
+                ` : ""}
+              </div>
+            ` : ""}
+          </article>
+        `;
+      }).join("");
+    }
+
+    // =========================================================================
+    // 6. 검색·필터·링크 복사 인터랙션
+    // =========================================================================
+    function selectCategory(cat) {
+      appState.selectedCategory = cat;
+      renderCategories();
+      renderProducts();
+    }
+
+    function handleSearch(val) {
+      appState.searchQuery = val;
+      document.getElementById("clear-search-btn").classList.toggle("hidden", !val);
+      renderProducts();
+    }
+
+    function clearSearch() {
+      document.getElementById("search-input").value = "";
+      handleSearch("");
+    }
+
+    function resetFilters() {
+      appState.selectedCategory = "전체";
+      clearSearch();
+      renderCategories();
+      renderProducts();
+    }
+
+    function copyLink(url, label) {
+      if (!url) return;
+      try {
+        const tempInput = document.createElement("textarea");
+        tempInput.value = url;
+        tempInput.style.position = "fixed";
+        tempInput.style.opacity = "0";
+        document.body.appendChild(tempInput);
+        tempInput.focus();
+        tempInput.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(tempInput);
+        if (ok) {
+          showToast(`${label} 상품 링크가 복사되었어요!`);
+        } else {
+          showToast("링크 복사에 실패했습니다.");
+        }
+      } catch (e) {
+        showToast("링크 복사에 실패했습니다.");
+      }
+    }
+
+    // =========================================================================
+    // 7. 관리자 구글 시트 연동 패널 & 독립 HTML 저장
+    // =========================================================================
+    function toggleAdminPanel(forceState) {
+      appState.adminOpen = typeof forceState === "boolean" ? forceState : !appState.adminOpen;
+      const panel = document.getElementById("admin-panel");
+      panel.classList.toggle("hidden", !appState.adminOpen);
+      if (appState.adminOpen) {
+        document.getElementById("sheet-url-input").value = appState.sheetUrl;
+        renderAdminStatus();
+      }
+    }
+
+    function renderAdminStatus() {
+      const titleEl = document.getElementById("admin-status-title");
+      const descEl = document.getElementById("admin-status-desc");
+
+      if (appState.isLiveSynced) {
+        titleEl.className = "font-bold text-emerald-400";
+        titleEl.textContent = `✅ 실시간 연동 성공 (${appState.products.length}개 상품 불러옴)`;
+        descEl.textContent = "구글 시트 '상품목록' 탭을 수정하고 페이지를 새로고침하면 즉시 반영됩니다.";
+      } else {
+        titleEl.className = "font-bold text-amber-400";
+        titleEl.textContent = "⚠️ 폴백(기본 내장 데이터) 모드 작동 중";
+        descEl.textContent = `${appState.errorReason} — 시트 공유 설정이 '링크가 있는 모든 사용자'인지 확인해 주세요.`;
+      }
+    }
+
+    async function testAndRefreshSheet() {
+      const inputVal = document.getElementById("sheet-url-input").value.trim();
+      if (!inputVal) {
+        showToast("구글 시트 주소를 입력해 주세요.");
+        return;
+      }
+      appState.sheetUrl = inputVal;
+      showToast("구글 시트 데이터를 다시 불러오는 중...");
+      await loadProductsFromSheet(appState.sheetUrl);
+      if (appState.isLiveSynced) {
+        showToast(`연동 성공! ${appState.products.length}개 상품을 불러왔습니다.`);
+      } else {
+        showToast("시트 접근 권한 또는 탭 이름(상품목록)을 확인해 주세요.");
+      }
+    }
+
+    function exportStandaloneHTML() {
+      const targetUrl = (document.getElementById("sheet-url-input").value || appState.sheetUrl).trim();
+      const wasOpen = appState.adminOpen;
+
+      // 배포 파일에서는 관리자 패널을 숨긴 상태로 스냅샷 생성
+      const panel = document.getElementById("admin-panel");
+      panel.classList.add("hidden");
+
+      try {
+        let fullHtml = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+        const escapedUrl = JSON.stringify(targetUrl).replace(/</g, "\\u003c");
+        const configRegex = /\/\*__SHEET_CONFIG_START__\*\/[\s\S]*?\/\*__SHEET_CONFIG_END__\*\//;
+        const replacement = `/*__SHEET_CONFIG_START__*/\n    const DEFAULT_SHEET_URL = ${escapedUrl};\n    const SHEET_TAB_NAME = "상품목록";\n    /*__SHEET_CONFIG_END__*/`;
+
+        fullHtml = fullHtml.replace(configRegex, replacement);
+
+        const blob = new Blob([fullHtml], { type: "text/html;charset=utf-8" });
+        const downloadUrl = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = downloadUrl;
+        a.download = "index.html";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(downloadUrl);
+
+        showToast("시트 주소가 반영된 index.html 파일이 저장되었습니다!");
+      } catch (err) {
+        console.error(err);
+        showToast("HTML 저장 중 오류가 발생했습니다.");
+      } finally {
+        if (wasOpen) panel.classList.remove("hidden");
+      }
+    }
+
+    // =========================================================================
+    // 8. 유틸리티 및 초기화
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("opacity-0");
+      el.classList.add("opacity-100");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove("opacity-100");
+        el.classList.add("opacity-0");
+      }, 2400);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function escapeAttr(str) {
+      if (!str) return "";
+      return String(str).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("sheet-url-input").value = appState.sheetUrl;
+
+      // URL에 ?admin=1 이 있으면 시트 연동 패널 자동 오픈
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("admin") === "1") {
+          toggleAdminPanel(true);
+        }
+      } catch (e) {
+        // 무시
+      }
+
+      loadProductsFromSheet(appState.sheetUrl);
+    });
+  </script>
+</body>
+</html>
